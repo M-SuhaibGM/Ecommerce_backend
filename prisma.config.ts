@@ -7,7 +7,6 @@ export default defineConfig({
   migrations: {
     path: "prisma/migrations",
   },
-  // This is the key part: the datasource for the CLI
   datasource: {
     url: env("DATABASE_URL"),
   },

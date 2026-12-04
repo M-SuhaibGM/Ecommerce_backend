@@ -19,10 +19,14 @@ passport.use(
           googleId: profile.id,
           email,
           name: profile.displayName || email.split('@')[0],
-          avatar: profile.photos?.[0]?.value,
+          avatarUrl: profile.photos?.[0]?.value,
         });
 
-        return done(null, user);
+        return done(null, {
+          ...user,
+          avatar: user.avatarUrl,
+          provider: user.passwordHash ? 'local' : 'google',
+        });
       } catch (err) {
         return done(err as Error);
       }

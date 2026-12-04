@@ -123,49 +123,62 @@ exports.Prisma.TransactionIsolationLevel = makeStrictEnum({
 exports.Prisma.UserScalarFieldEnum = {
   id: 'id',
   email: 'email',
-  password: 'password',
-  name: 'name',
-  avatar: 'avatar',
+  passwordHash: 'passwordHash',
   googleId: 'googleId',
-  provider: 'provider',
-  refreshToken: 'refreshToken',
-  createdAt: 'createdAt',
-  updatedAt: 'updatedAt'
-};
-
-exports.Prisma.ProjectScalarFieldEnum = {
-  id: 'id',
   name: 'name',
-  description: 'description',
+  avatarUrl: 'avatarUrl',
+  role: 'role',
   createdAt: 'createdAt'
 };
 
-exports.Prisma.ListScalarFieldEnum = {
+exports.Prisma.CategoryScalarFieldEnum = {
   id: 'id',
   name: 'name',
-  projectId: 'projectId'
+  slug: 'slug',
+  description: 'description'
 };
 
-exports.Prisma.TaskScalarFieldEnum = {
+exports.Prisma.ProductScalarFieldEnum = {
   id: 'id',
-  title: 'title',
+  categoryId: 'categoryId',
+  name: 'name',
+  slug: 'slug',
   description: 'description',
-  status: 'status',
-  priority: 'priority',
-  dueDate: 'dueDate',
-  listId: 'listId',
-  assigneeId: 'assigneeId',
-  parentId: 'parentId',
+  price: 'price',
+  sku: 'sku',
+  stock: 'stock',
+  images: 'images',
+  isActive: 'isActive',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 };
 
-exports.Prisma.CommentScalarFieldEnum = {
+exports.Prisma.OrderScalarFieldEnum = {
   id: 'id',
-  text: 'text',
-  taskId: 'taskId',
   userId: 'userId',
-  createdAt: 'createdAt'
+  status: 'status',
+  subtotal: 'subtotal',
+  shippingFee: 'shippingFee',
+  total: 'total',
+  shippingName: 'shippingName',
+  shippingPhone: 'shippingPhone',
+  shippingLine1: 'shippingLine1',
+  shippingLine2: 'shippingLine2',
+  shippingCity: 'shippingCity',
+  shippingState: 'shippingState',
+  shippingPostalCode: 'shippingPostalCode',
+  shippingCountry: 'shippingCountry',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.OrderItemScalarFieldEnum = {
+  id: 'id',
+  orderId: 'orderId',
+  productId: 'productId',
+  productName: 'productName',
+  unitPrice: 'unitPrice',
+  quantity: 'quantity'
 };
 
 exports.Prisma.SortOrder = {
@@ -182,14 +195,25 @@ exports.Prisma.NullsOrder = {
   first: 'first',
   last: 'last'
 };
+exports.Role = exports.$Enums.Role = {
+  ADMIN: 'ADMIN',
+  CUSTOMER: 'CUSTOMER'
+};
 
+exports.OrderStatus = exports.$Enums.OrderStatus = {
+  PENDING: 'PENDING',
+  CONFIRMED: 'CONFIRMED',
+  SHIPPED: 'SHIPPED',
+  DELIVERED: 'DELIVERED',
+  CANCELLED: 'CANCELLED'
+};
 
 exports.Prisma.ModelName = {
   User: 'User',
-  Project: 'Project',
-  List: 'List',
-  Task: 'Task',
-  Comment: 'Comment'
+  Category: 'Category',
+  Product: 'Product',
+  Order: 'Order',
+  OrderItem: 'OrderItem'
 };
 
 /**

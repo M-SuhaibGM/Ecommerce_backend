@@ -8,8 +8,9 @@ export const UserService = {
       id: user.id,
       email: user.email,
       name: user.name,
-      avatar: user.avatar,
-      provider: user.provider,
+      avatar: user.avatarUrl,
+      provider: user.passwordHash ? 'local' : 'google',
+      role: user.role,
       createdAt: user.createdAt,
     };
   },

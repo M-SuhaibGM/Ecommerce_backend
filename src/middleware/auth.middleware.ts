@@ -24,6 +24,7 @@ export const requireAuth = async (
       name: user.name,
       avatar: user.avatar,
       provider: user.provider,
+      role: user.role,
     };
     next();
   } catch {

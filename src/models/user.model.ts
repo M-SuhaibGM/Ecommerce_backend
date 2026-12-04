@@ -4,7 +4,7 @@ export interface GoogleProfileInput {
   googleId: string;
   email: string;
   name: string;
-  avatar?: string;
+  avatarUrl?: string;
 }
 
 export const UserModel = {
@@ -22,7 +22,11 @@ export const UserModel = {
 
   createLocal(data: { email: string; password: string; name: string }) {
     return prisma.user.create({
-      data: { ...data, provider: 'local' },
+      data: {
+        email: data.email,
+        passwordHash: data.password,
+        name: data.name,
+      },
     });
   },
 
@@ -38,7 +42,10 @@ export const UserModel = {
     if (user) {
       return prisma.user.update({
         where: { id: user.id },
-        data: { googleId: profile.googleId, avatar: profile.avatar ?? user.avatar },
+        data: {
+          googleId: profile.googleId,
+          avatarUrl: profile.avatarUrl ?? user.avatarUrl,
+        },
       });
     }
 
@@ -47,9 +54,8 @@ export const UserModel = {
       data: {
         email: profile.email,
         name: profile.name,
-        avatar: profile.avatar,
+        avatarUrl: profile.avatarUrl,
         googleId: profile.googleId,
-        provider: 'google',
       },
     });
   },
