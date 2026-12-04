@@ -80,7 +80,7 @@ function parseItems(value: unknown) {
 
 export const getMyOrders = asyncHandler(async (req: Request, res: Response) => {
   const orders = await prisma.order.findMany({
-    where: { userId: req.user!.id },
+    where: req.user!.role === 'ADMIN' ? {} : { userId: req.user!.id },
     orderBy: { createdAt: 'desc' },
     select: {
       id: true,
@@ -99,7 +99,10 @@ export const getMyOrders = asyncHandler(async (req: Request, res: Response) => {
 
 export const getMyOrder = asyncHandler(async (req: Request, res: Response) => {
   const order = await prisma.order.findFirst({
-    where: { id: orderId(req), userId: req.user!.id },
+    where: {
+      id: orderId(req),
+      ...(req.user!.role === 'ADMIN' ? {} : { userId: req.user!.id }),
+    },
     include: {
       items: {
         select: {
