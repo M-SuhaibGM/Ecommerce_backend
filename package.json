@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "dev": "ts-node-dev --respawn --transpile-only src/server.ts",
-    "build": "tsc",
+    "build": "prisma generate && tsc",
     "start": "node dist/server.js",
     "seed:admin": "ts-node src/scripts/seed-admin.ts",
     "prisma:migrate": "prisma migrate dev",
