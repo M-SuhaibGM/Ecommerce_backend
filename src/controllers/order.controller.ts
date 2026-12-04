@@ -26,6 +26,17 @@ function requiredText(
   return value.trim();
 }
 
+function locationText(body: Record<string, unknown>, field: string) {
+  const value = requiredText(body, field, 100);
+  if (!/^[\p{L}\p{M}][\p{L}\p{M}\p{Zs}.'’-]*$/u.test(value)) {
+    throw new HttpError(
+      400,
+      `${field} may contain letters, spaces, apostrophes, periods, and hyphens only.`,
+    );
+  }
+  return value;
+}
+
 function optionalText(
   body: Record<string, unknown>,
   field: string,
@@ -37,6 +48,32 @@ function optionalText(
     throw new HttpError(400, `${field} must be ${maxLength} characters or fewer.`);
   }
   return value.trim() || null;
+}
+
+function addressText(
+  body: Record<string, unknown>,
+  field: string,
+): string;
+function addressText(
+  body: Record<string, unknown>,
+  field: string,
+  optional: true,
+): string | null;
+function addressText(
+  body: Record<string, unknown>,
+  field: string,
+  optional = false,
+): string | null {
+  const value = optional
+    ? optionalText(body, field, 200)
+    : requiredText(body, field, 200);
+  if (
+    value !== null &&
+    !/^[\p{L}\p{M}\p{N}\p{Zs}.,#/'’&()-]+$/u.test(value)
+  ) {
+    throw new HttpError(400, `${field} contains unsupported characters.`);
+  }
+  return value;
 }
 
 function orderId(req: Request) {
@@ -125,15 +162,33 @@ export const createOrder = asyncHandler(async (req: Request, res: Response) => {
   }
 
   const quantities = parseItems(req.body.items);
+  const shippingName = requiredText(req.body, 'shippingName', 120);
+  if (!/^[\p{L}\p{M}][\p{L}\p{M}\p{Zs}.'’-]*$/u.test(shippingName)) {
+    throw new HttpError(
+      400,
+      'Full name may contain letters, spaces, apostrophes, periods, and hyphens only.',
+    );
+  }
+
+  const shippingPhone = requiredText(req.body, 'shippingPhone', 13);
+  if (!/^\+92\d{10}$/.test(shippingPhone)) {
+    throw new HttpError(400, 'Phone must be +92 followed by exactly 10 digits.');
+  }
+
+  const shippingPostalCode = requiredText(req.body, 'shippingPostalCode', 5);
+  if (!/^\d{5}$/.test(shippingPostalCode)) {
+    throw new HttpError(400, 'Postal code must contain exactly 5 digits.');
+  }
+
   const shipping = {
-    shippingName: requiredText(req.body, 'shippingName', 120),
-    shippingPhone: requiredText(req.body, 'shippingPhone', 40),
-    shippingLine1: requiredText(req.body, 'shippingLine1', 200),
-    shippingLine2: optionalText(req.body, 'shippingLine2', 200),
-    shippingCity: requiredText(req.body, 'shippingCity', 100),
-    shippingState: requiredText(req.body, 'shippingState', 100),
-    shippingPostalCode: requiredText(req.body, 'shippingPostalCode', 32),
-    shippingCountry: requiredText(req.body, 'shippingCountry', 100),
+    shippingName,
+    shippingPhone,
+    shippingLine1: addressText(req.body, 'shippingLine1'),
+    shippingLine2: addressText(req.body, 'shippingLine2', true),
+    shippingCity: locationText(req.body, 'shippingCity'),
+    shippingState: locationText(req.body, 'shippingState'),
+    shippingPostalCode,
+    shippingCountry: locationText(req.body, 'shippingCountry'),
   };
 
   const order = await prisma.$transaction(async (transaction) => {

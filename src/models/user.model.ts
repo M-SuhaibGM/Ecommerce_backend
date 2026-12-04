@@ -20,11 +20,11 @@ export const UserModel = {
     return prisma.user.findUnique({ where: { googleId } });
   },
 
-  createLocal(data: { email: string; password: string; name: string }) {
+  createLocal(data: { email: string; passwordHash: string; name: string }) {
     return prisma.user.create({
       data: {
         email: data.email,
-        passwordHash: data.password,
+        passwordHash: data.passwordHash,
         name: data.name,
       },
     });

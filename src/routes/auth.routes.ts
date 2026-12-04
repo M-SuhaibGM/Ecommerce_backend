@@ -5,6 +5,9 @@ import { env } from '../config/env';
 
 const router = Router();
 
+router.post('/register', authController.register);
+router.post('/login', authController.login);
+
 // 1. Start Google OAuth flow
 router.get(
   '/google',
