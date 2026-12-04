@@ -1,4 +1,4 @@
-import { Request, Response, NextFunction } from 'express';
+import { Request, Response, NextFunction, type RequestHandler } from 'express';
 import { TokenService } from '../services/token.service';
 import { UserService } from '../services/user.service';
 
@@ -30,4 +30,14 @@ export const requireAuth = async (
   } catch {
     return res.status(401).json({ error: 'Invalid or expired token' });
   }
+};
+
+export const requireAdmin: RequestHandler = (req, res, next) => {
+  if (!req.user) {
+    return res.status(401).json({ error: 'Authentication required' });
+  }
+  if (req.user.role !== 'ADMIN') {
+    return res.status(403).json({ error: 'Administrator access required' });
+  }
+  next();
 };

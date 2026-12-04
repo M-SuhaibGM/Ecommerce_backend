@@ -35,7 +35,13 @@ export const UserModel = {
     let user = await prisma.user.findUnique({
       where: { googleId: profile.googleId },
     });
-    if (user) return user;
+    if (user) {
+      if (!profile.avatarUrl || user.avatarUrl === profile.avatarUrl) return user;
+      return prisma.user.update({
+        where: { id: user.id },
+        data: { avatarUrl: profile.avatarUrl },
+      });
+    }
 
     // 2. Same email exists → link
     user = await prisma.user.findUnique({ where: { email: profile.email } });
