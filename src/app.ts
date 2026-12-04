@@ -42,7 +42,7 @@ app.use(passport.session());
 
 // Health check
 app.get('/health', (_req, res) => {
-  res.json({ status: 'OK', service: 'clickup-clone-api', env: env.nodeEnv });
+  res.json({ status: 'OK', service: 'backend', env: env.nodeEnv });
 });
 
 // API

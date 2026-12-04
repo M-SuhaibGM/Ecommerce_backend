@@ -3,19 +3,7 @@ import { AuthService } from '../services/auth.service';
 import { asyncHandler } from '../utils/asyncHandler';
 import { env } from '../config/env';
 
-/**
- * GET /api/auth/google
- * Redirects to Google's consent screen.
- * Handled by passport.authenticate in the router — not here.
- */
 
-/**
- * GET /api/auth/google/callback
- * Passport has already attached `req.user` (SafeUser shape from passport strategy — we
- * only carry id/email in the "user", so we re-fetch via AuthService.refresh? No — we
- * rely on the strategy returning the full Prisma user. In passport.ts we pass the full
- * Prisma `user` object to `done(null, user)`. So req.user has id + email here.)
- */
 export const googleCallback = asyncHandler(async (req: Request, res: Response) => {
   const user = req.user as any;
 
