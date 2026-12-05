@@ -20,6 +20,10 @@ import {
   updateCustomer,
   updateProductStatus,
 } from '../src/controllers/admin.controller';
+import {
+  getStorefrontProduct,
+  getStorefrontProducts,
+} from '../src/controllers/product.controller';
 
 const UUID_1 = '10000000-0000-4000-8000-000000000001';
 const UUID_2 = '10000000-0000-4000-8000-000000000002';
@@ -260,5 +264,76 @@ describe('admin CRUD controllers', () => {
     assert.equal(dashRes.jsonBody.ordersByStatus.PENDING, 2);
     assert.equal(dashRes.jsonBody.ordersByStatus.DELIVERED, 3);
     assert.equal(dashRes.jsonBody.ordersByStatus.CANCELLED, 0);
+  });
+});
+
+describe('storefront product controllers', () => {
+  const restores: Array<() => void> = [];
+
+  afterEach(() => {
+    while (restores.length > 0) {
+      restores.pop()!();
+    }
+  });
+
+  it('lists only active products for the storefront', async () => {
+    const product = {
+      id: UUID_1,
+      slug: 'new-lamp',
+      isActive: true,
+      category: { name: 'Lighting' },
+    };
+    let query: any;
+    restores.push(
+      stubModel(prisma.product, 'findMany', async (args: any) => {
+        query = args;
+        return [product];
+      }),
+    );
+
+    const mockRes = createMockRes();
+    const err = await invokeHandler(getStorefrontProducts, {} as Request, mockRes);
+
+    assert.equal(err, undefined);
+    assert.deepEqual(query.where, { isActive: true });
+    assert.deepEqual(mockRes.jsonBody.products, [product]);
+  });
+
+  it('returns an active product and related active products by slug', async () => {
+    const product = {
+      id: UUID_1,
+      slug: 'new-lamp',
+      categoryId: UUID_2,
+      isActive: true,
+      category: { name: 'Lighting' },
+    };
+    const related = [{ id: UUID_2, slug: 'another-lamp' }];
+    let relatedQuery: any;
+    restores.push(
+      stubModel(prisma.product, 'findFirst', async (args: any) => {
+        assert.deepEqual(args.where, { slug: 'new-lamp', isActive: true });
+        return product;
+      }),
+      stubModel(prisma.product, 'findMany', async (args: any) => {
+        relatedQuery = args;
+        return related;
+      }),
+    );
+
+    const mockRes = createMockRes();
+    const err = await invokeHandler(
+      getStorefrontProduct,
+      { params: { slug: 'new-lamp' } } as unknown as Request,
+      mockRes,
+    );
+
+    assert.equal(err, undefined);
+    assert.deepEqual(relatedQuery.where, {
+      isActive: true,
+      categoryId: UUID_2,
+      id: { not: UUID_1 },
+    });
+    assert.equal(mockRes.jsonBody.product, product);
+    assert.deepEqual(mockRes.jsonBody.relatedProducts, related);
   });
 });
