@@ -18,7 +18,7 @@ app.set('trust proxy', 1);
 // Allow the deployed frontend to send refresh/session cookies.
 app.use(
   cors({
-    origin: 'https://ecommerce-nine-phi-71.vercel.app',
+    origin: env.frontendUrl,
     credentials: true,
   }),
 );

@@ -11,7 +11,11 @@ process.env.FRONTEND_URL ??= 'http://localhost:3000';
 process.env.NODE_ENV ??= 'test';
 
 import { prisma } from '../src/models/db';
-import { cancelOrder, updateOrderStatus } from '../src/controllers/order.controller';
+import {
+  cancelOrder,
+  updateOrderAddress,
+  updateOrderStatus,
+} from '../src/controllers/order.controller';
 
 const ORDER_UUID = '049f85da-e7fc-43ec-9056-ca4ec03019b0';
 const PRODUCT_UUID = '00000000-0000-4000-8000-000000000001';
@@ -233,5 +237,100 @@ describe('order cancellation & admin status updates', () => {
 
     assert.equal(cancelErr?.statusCode, 400);
     assert.match(cancelErr?.message, /shipped or delivered/i);
+  });
+
+  it('updates the address for an unshipped customer order', async () => {
+    let updateData: Record<string, unknown> | undefined;
+    stubTransaction(async (fn) =>
+      fn({
+        order: {
+          findFirst: async () => ({ id: ORDER_UUID, status: 'CONFIRMED' }),
+          updateMany: async ({ where, data }: any) => {
+            assert.deepEqual(where.status.in, ['PENDING', 'CONFIRMED']);
+            updateData = data;
+            return { count: 1 };
+          },
+          findUnique: async () => ({
+            id: ORDER_UUID,
+            status: 'CONFIRMED',
+            shippingLine1: '15 New Street',
+          }),
+        },
+      }),
+    );
+
+    const mockRes = createMockRes();
+    const err = await invokeHandler(
+      updateOrderAddress,
+      {
+        params: { id: ORDER_UUID },
+        body: {
+          shippingLine1: '15 New Street',
+          shippingLine2: '',
+          shippingCity: 'Lahore',
+          shippingState: 'Punjab',
+          shippingPostalCode: '54000',
+          shippingCountry: 'Pakistan',
+        },
+        user: {
+          id: 'user-1',
+          email: 'u@example.com',
+          name: 'User',
+          avatar: null,
+          provider: 'local',
+          role: 'CUSTOMER',
+        },
+      } as unknown as Request,
+      mockRes,
+    );
+
+    assert.equal(err, undefined);
+    assert.equal(mockRes.jsonBody.order.shippingLine1, '15 New Street');
+    assert.deepEqual(updateData, {
+      shippingLine1: '15 New Street',
+      shippingLine2: null,
+      shippingCity: 'Lahore',
+      shippingState: 'Punjab',
+      shippingPostalCode: '54000',
+      shippingCountry: 'Pakistan',
+    });
+  });
+
+  it('does not allow changing the address after shipping', async () => {
+    stubTransaction(async (fn) =>
+      fn({
+        order: {
+          findFirst: async () => ({ id: ORDER_UUID, status: 'SHIPPED' }),
+        },
+      }),
+    );
+
+    const mockRes = createMockRes();
+    const err: any = await invokeHandler(
+      updateOrderAddress,
+      {
+        params: { id: ORDER_UUID },
+        body: {
+          shippingLine1: '15 New Street',
+          shippingLine2: '',
+          shippingCity: 'Lahore',
+          shippingState: 'Punjab',
+          shippingPostalCode: '54000',
+          shippingCountry: 'Pakistan',
+        },
+        user: {
+          id: 'user-1',
+          email: 'u@example.com',
+          name: 'User',
+          avatar: null,
+          provider: 'local',
+          role: 'CUSTOMER',
+        },
+      } as unknown as Request,
+      mockRes,
+    );
+
+    assert.equal(err?.statusCode, 400);
+    assert.match(err?.message, /cannot be changed after the order has shipped/i);
   });
 });

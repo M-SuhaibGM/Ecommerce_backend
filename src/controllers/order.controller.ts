@@ -259,7 +259,9 @@ export const createOrder = asyncHandler(async (req: Request, res: Response) => {
           })),
         },
       },
-      include: { items: true },
+      include: {
+        items: { select: orderItemSelect },
+      },
     });
   });
 
@@ -323,6 +325,70 @@ export const cancelOrder = asyncHandler(async (req: Request, res: Response) => {
 
   res.json({ order });
 });
+
+export const updateOrderAddress = asyncHandler(
+  async (req: Request, res: Response) => {
+    const id = orderId(req);
+    if (!isRecord(req.body)) {
+      throw new HttpError(400, 'Shipping address details are required.');
+    }
+
+    const shippingAddress = {
+      shippingLine1: addressText(req.body, 'shippingLine1'),
+      shippingLine2: addressText(req.body, 'shippingLine2', true),
+      shippingCity: locationText(req.body, 'shippingCity'),
+      shippingState: locationText(req.body, 'shippingState'),
+      shippingPostalCode: requiredText(req.body, 'shippingPostalCode', 5),
+      shippingCountry: locationText(req.body, 'shippingCountry'),
+    };
+    if (!/^\d{5}$/.test(shippingAddress.shippingPostalCode)) {
+      throw new HttpError(400, 'Postal code must contain exactly 5 digits.');
+    }
+
+    const isAdmin = req.user!.role === 'ADMIN';
+    const order = await prisma.$transaction(async (transaction) => {
+      const existing = await transaction.order.findFirst({
+        where: {
+          id,
+          ...(isAdmin ? {} : { userId: req.user!.id }),
+        },
+      });
+      if (!existing) {
+        throw new HttpError(404, 'Order not found.');
+      }
+      if (!CANCELLABLE_STATUSES.includes(existing.status)) {
+        throw new HttpError(
+          400,
+          'Shipping address cannot be changed after the order has shipped.',
+        );
+      }
+
+      const updated = await transaction.order.updateMany({
+        where: {
+          id: existing.id,
+          status: { in: [...CANCELLABLE_STATUSES] },
+        },
+        data: shippingAddress,
+      });
+      if (updated.count !== 1) {
+        throw new HttpError(
+          409,
+          'Order status changed before the shipping address could be updated. Please retry.',
+        );
+      }
+
+      return transaction.order.findUnique({
+        where: { id: existing.id },
+        include: {
+          user: { select: { id: true, name: true, email: true } },
+          items: { select: orderItemSelect },
+        },
+      });
+    });
+
+    res.json({ order });
+  },
+);
 
 export const getAdminOrders = asyncHandler(
   async (_req: Request, res: Response) => {
