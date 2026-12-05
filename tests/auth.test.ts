@@ -123,6 +123,10 @@ describe('TokenService', () => {
   it('keeps clearCookieOptions aligned with refreshCookieOptions', () => {
     const setOpts = TokenService.refreshCookieOptions();
     const clearOpts = TokenService.clearCookieOptions();
+    assert.equal(setOpts.httpOnly, true);
+    assert.equal(setOpts.secure, true);
+    assert.equal(setOpts.sameSite, 'none');
+    assert.equal(setOpts.path, '/');
     assert.equal(clearOpts.httpOnly, setOpts.httpOnly);
     assert.equal(clearOpts.secure, setOpts.secure);
     assert.equal(clearOpts.sameSite, setOpts.sameSite);

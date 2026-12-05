@@ -15,12 +15,12 @@ const app = express();
 // Trust Render's reverse proxy so secure cookies / req.secure / req.ip work.
 app.set('trust proxy', 1);
 
-// CORS — frontend must send credentials for the refresh/session cookie.
+// Allow the deployed frontend to send refresh/session cookies.
 app.use(
   cors({
-    origin: env.frontendUrl, // e.g. https://clickup-fontend.vercel.app
+    origin: 'https://ecommerce-nine-phi-71.vercel.app',
     credentials: true,
-  })
+  }),
 );
 
 app.use(express.json());

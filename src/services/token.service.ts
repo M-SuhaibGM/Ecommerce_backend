@@ -18,6 +18,15 @@ const DEFAULT_REFRESH_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const OAUTH_CODE_TTL_MS = 2 * 60 * 1000;
 const OAUTH_STATE_TTL_MS = 10 * 60 * 1000;
 const MAX_PENDING_OAUTH_CODES = 5000;
+const REFRESH_COOKIE_BASE_OPTIONS: Pick<
+  CookieOptions,
+  'httpOnly' | 'secure' | 'sameSite' | 'path'
+> = {
+  httpOnly: true,
+  secure: true,
+  sameSite: 'none',
+  path: '/',
+};
 
 interface PendingOAuthCode {
   userId: string;
@@ -45,29 +54,6 @@ function parseDurationMs(value: string, fallbackMs: number): number {
     d: 24 * 60 * 60 * 1000,
   };
   return amount * (multipliers[unit] ?? 1000);
-}
-
-function getCookieBaseOptions(): Pick<
-  CookieOptions,
-  'httpOnly' | 'secure' | 'sameSite' | 'path'
-> {
-  const isHttpsFrontend = env.frontendUrl.startsWith('https://');
-  const secure = env.nodeEnv === 'production' && isHttpsFrontend;
-  let isCrossSite = false;
-  try {
-    const frontendOrigin = new URL(env.frontendUrl);
-    const backendOrigin = new URL(env.googleCallbackUrl);
-    isCrossSite = frontendOrigin.hostname !== backendOrigin.hostname;
-  } catch {
-    isCrossSite = secure;
-  }
-
-  return {
-    httpOnly: true,
-    secure,
-    sameSite: secure && isCrossSite ? 'none' : 'lax',
-    path: '/',
-  };
 }
 
 function pruneExpiredOAuthCodes(now: number) {
@@ -132,7 +118,7 @@ export const TokenService = {
 
   refreshCookieOptions(): CookieOptions {
     return {
-      ...getCookieBaseOptions(),
+      ...REFRESH_COOKIE_BASE_OPTIONS,
       maxAge: parseDurationMs(
         env.refreshTokenExpires,
         DEFAULT_REFRESH_MAX_AGE_MS,
@@ -141,7 +127,7 @@ export const TokenService = {
   },
 
   clearCookieOptions(): CookieOptions {
-    return getCookieBaseOptions();
+    return { ...REFRESH_COOKIE_BASE_OPTIONS };
   },
 
   signOAuthState(nextPath: unknown): string {
