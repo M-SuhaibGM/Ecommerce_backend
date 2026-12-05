@@ -11,6 +11,9 @@ import { errorHandler, notFound } from './middleware/error.middleware';
 
 const app = express();
 
+// Trust reverse proxies (Render, Vercel, Nginx) so secure cookies & protocol work.
+app.set('trust proxy', 1);
+
 // CORS (frontend needs credentials to send the refresh cookie)
 app.use(
   cors({

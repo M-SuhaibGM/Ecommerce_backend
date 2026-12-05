@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import {
+  cancelOrder,
   createOrder,
   getMyOrder,
   getMyOrders,
@@ -12,5 +13,6 @@ router.use(requireAuth);
 router.get('/', getMyOrders);
 router.get('/:id', getMyOrder);
 router.post('/', createOrder);
+router.post('/:id/cancel', cancelOrder);
 
 export default router;

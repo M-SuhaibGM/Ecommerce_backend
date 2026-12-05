@@ -7,13 +7,22 @@ export interface GoogleProfileInput {
   avatarUrl?: string;
 }
 
+function isUniqueConstraintViolation(error: unknown) {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    error.code === 'P2002'
+  );
+}
+
 export const UserModel = {
   findById(id: string) {
     return prisma.user.findUnique({ where: { id } });
   },
 
   findByEmail(email: string) {
-    return prisma.user.findUnique({ where: { email } });
+    return prisma.user.findUnique({ where: { email: email.trim().toLowerCase() } });
   },
 
   findByGoogleId(googleId: string) {
@@ -23,7 +32,7 @@ export const UserModel = {
   createLocal(data: { email: string; passwordHash: string; name: string }) {
     return prisma.user.create({
       data: {
-        email: data.email,
+        email: data.email.trim().toLowerCase(),
         passwordHash: data.passwordHash,
         name: data.name,
       },
@@ -31,6 +40,8 @@ export const UserModel = {
   },
 
   async upsertFromGoogle(profile: GoogleProfileInput) {
+    const email = profile.email.trim().toLowerCase();
+
     // 1. Existing Google account
     let user = await prisma.user.findUnique({
       where: { googleId: profile.googleId },
@@ -44,7 +55,7 @@ export const UserModel = {
     }
 
     // 2. Same email exists → link
-    user = await prisma.user.findUnique({ where: { email: profile.email } });
+    user = await prisma.user.findUnique({ where: { email } });
     if (user) {
       return prisma.user.update({
         where: { id: user.id },
@@ -55,14 +66,30 @@ export const UserModel = {
       });
     }
 
-    // 3. New user
-    return prisma.user.create({
-      data: {
-        email: profile.email,
-        name: profile.name,
-        avatarUrl: profile.avatarUrl,
-        googleId: profile.googleId,
-      },
-    });
+    // 3. New user (handle concurrent callback race via P2002 retry)
+    try {
+      return await prisma.user.create({
+        data: {
+          email,
+          name: profile.name,
+          avatarUrl: profile.avatarUrl,
+          googleId: profile.googleId,
+        },
+      });
+    } catch (error: unknown) {
+      if (!isUniqueConstraintViolation(error)) throw error;
+      const existing =
+        (await prisma.user.findUnique({ where: { googleId: profile.googleId } })) ??
+        (await prisma.user.findUnique({ where: { email } }));
+      if (!existing) throw error;
+      if (existing.googleId === profile.googleId) return existing;
+      return prisma.user.update({
+        where: { id: existing.id },
+        data: {
+          googleId: profile.googleId,
+          avatarUrl: profile.avatarUrl ?? existing.avatarUrl,
+        },
+      });
+    }
   },
 };

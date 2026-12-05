@@ -1,7 +1,32 @@
 import { Request, Response } from 'express';
+import type { OrderStatus } from '../generated/prisma';
 import { prisma } from '../models/db';
 import { asyncHandler } from '../utils/asyncHandler';
 import { HttpError } from '../utils/http-error';
+
+const VALID_ORDER_STATUSES: readonly OrderStatus[] = [
+  'PENDING',
+  'CONFIRMED',
+  'SHIPPED',
+  'DELIVERED',
+  'CANCELLED',
+];
+
+const CANCELLABLE_STATUSES: readonly OrderStatus[] = ['PENDING', 'CONFIRMED'];
+
+const orderItemSelect = {
+  id: true,
+  productId: true,
+  productName: true,
+  unitPrice: true,
+  quantity: true,
+  product: {
+    select: {
+      slug: true,
+      images: true,
+    },
+  },
+};
 
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -126,8 +151,9 @@ export const getMyOrders = asyncHandler(async (req: Request, res: Response) => {
       shippingFee: true,
       total: true,
       createdAt: true,
+      updatedAt: true,
       items: {
-        select: { productName: true, unitPrice: true, quantity: true },
+        select: orderItemSelect,
       },
     },
   });
@@ -141,14 +167,9 @@ export const getMyOrder = asyncHandler(async (req: Request, res: Response) => {
       ...(req.user!.role === 'ADMIN' ? {} : { userId: req.user!.id }),
     },
     include: {
+      user: { select: { id: true, name: true, email: true } },
       items: {
-        select: {
-          id: true,
-          productId: true,
-          productName: true,
-          unitPrice: true,
-          quantity: true,
-        },
+        select: orderItemSelect,
       },
     },
   });
@@ -245,6 +266,64 @@ export const createOrder = asyncHandler(async (req: Request, res: Response) => {
   res.status(201).json({ order });
 });
 
+export const cancelOrder = asyncHandler(async (req: Request, res: Response) => {
+  const id = orderId(req);
+  const isAdmin = req.user!.role === 'ADMIN';
+
+  const order = await prisma.$transaction(async (transaction) => {
+    const existing = await transaction.order.findFirst({
+      where: {
+        id,
+        ...(isAdmin ? {} : { userId: req.user!.id }),
+      },
+      include: {
+        items: { select: { productId: true, quantity: true } },
+      },
+    });
+
+    if (!existing) {
+      throw new HttpError(404, 'Order not found.');
+    }
+    if (existing.status === 'CANCELLED') {
+      throw new HttpError(400, 'This order has already been cancelled.');
+    }
+    if (!CANCELLABLE_STATUSES.includes(existing.status)) {
+      throw new HttpError(
+        400,
+        'Cannot cancel an order after it has been shipped or delivered.',
+      );
+    }
+
+    const updated = await transaction.order.updateMany({
+      where: {
+        id: existing.id,
+        status: { in: [...CANCELLABLE_STATUSES] },
+      },
+      data: { status: 'CANCELLED' },
+    });
+    if (updated.count !== 1) {
+      throw new HttpError(409, 'Order status changed before it could be cancelled.');
+    }
+
+    for (const item of existing.items) {
+      await transaction.product.update({
+        where: { id: item.productId },
+        data: { stock: { increment: item.quantity } },
+      });
+    }
+
+    return transaction.order.findUnique({
+      where: { id: existing.id },
+      include: {
+        user: { select: { id: true, name: true, email: true } },
+        items: { select: orderItemSelect },
+      },
+    });
+  });
+
+  res.json({ order });
+});
+
 export const getAdminOrders = asyncHandler(
   async (_req: Request, res: Response) => {
     const orders = await prisma.order.findMany({
@@ -252,10 +331,85 @@ export const getAdminOrders = asyncHandler(
       include: {
         user: { select: { id: true, name: true, email: true } },
         items: {
-          select: { productName: true, unitPrice: true, quantity: true },
+          select: orderItemSelect,
         },
       },
     });
     res.json({ orders });
+  },
+);
+
+export const updateOrderStatus = asyncHandler(
+  async (req: Request, res: Response) => {
+    const id = orderId(req);
+    if (!isRecord(req.body)) {
+      throw new HttpError(400, 'Order status details are required.');
+    }
+
+    const nextStatus = req.body.status;
+    if (
+      typeof nextStatus !== 'string' ||
+      !VALID_ORDER_STATUSES.includes(nextStatus as OrderStatus)
+    ) {
+      throw new HttpError(400, 'Choose a valid order status.');
+    }
+    const status = nextStatus as OrderStatus;
+
+    const order = await prisma.$transaction(async (transaction) => {
+      const existing = await transaction.order.findUnique({
+        where: { id },
+        include: {
+          items: { select: { productId: true, quantity: true } },
+        },
+      });
+      if (!existing) {
+        throw new HttpError(404, 'Order not found.');
+      }
+
+      if (existing.status !== status) {
+        if (existing.status === 'CANCELLED') {
+          throw new HttpError(
+            400,
+            'Cancelled orders cannot be moved to another status.',
+          );
+        }
+        if (
+          status === 'CANCELLED' &&
+          !CANCELLABLE_STATUSES.includes(existing.status)
+        ) {
+          throw new HttpError(
+            400,
+            'Cannot cancel an order after it has been shipped or delivered.',
+          );
+        }
+
+        const updated = await transaction.order.updateMany({
+          where: { id: existing.id, status: existing.status },
+          data: { status },
+        });
+        if (updated.count !== 1) {
+          throw new HttpError(409, 'Order was updated concurrently. Please retry.');
+        }
+
+        if (status === 'CANCELLED') {
+          for (const item of existing.items) {
+            await transaction.product.update({
+              where: { id: item.productId },
+              data: { stock: { increment: item.quantity } },
+            });
+          }
+        }
+      }
+
+      return transaction.order.findUnique({
+        where: { id: existing.id },
+        include: {
+          user: { select: { id: true, name: true, email: true } },
+          items: { select: orderItemSelect },
+        },
+      });
+    });
+
+    res.json({ order });
   },
 );

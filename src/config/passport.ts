@@ -12,13 +12,22 @@ passport.use(
     },
     async (_accessToken, _refreshToken, profile: Profile, done) => {
       try {
-        const email = profile.emails?.[0]?.value;
+        const primaryEmail = profile.emails?.[0];
+        const email = primaryEmail?.value?.trim().toLowerCase();
         if (!email) return done(new Error('Google account has no email'));
+
+        const jsonProfile = profile._json as { email_verified?: boolean } | undefined;
+        const emailVerified =
+          (primaryEmail as { verified?: boolean } | undefined)?.verified !== false &&
+          jsonProfile?.email_verified !== false;
+        if (!emailVerified) {
+          return done(new Error('Google account email is not verified'));
+        }
 
         const user = await AuthService.handleGoogleLogin({
           googleId: profile.id,
           email,
-          name: profile.displayName || email.split('@')[0],
+          name: profile.displayName?.trim() || email.split('@')[0],
           avatarUrl: profile.photos?.[0]?.value,
         });
 
@@ -30,12 +39,12 @@ passport.use(
       } catch (err) {
         return done(err as Error);
       }
-    }
-  )
+    },
+  ),
 );
 
 // These are only for the OAuth handshake (session), not for API auth.
-passport.serializeUser((user: any, done) => done(null, user.id));
-passport.deserializeUser((id: string, done) => done(null, { id } as any));
+passport.serializeUser((user: Express.User, done) => done(null, user.id));
+passport.deserializeUser((id: string, done) => done(null, { id } as Express.User));
 
 export default passport;

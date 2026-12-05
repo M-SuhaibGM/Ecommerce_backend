@@ -9,13 +9,7 @@ router.post('/register', authController.register);
 router.post('/login', authController.login);
 
 // 1. Start Google OAuth flow
-router.get(
-  '/google',
-  passport.authenticate('google', {
-    scope: ['profile', 'email'],
-    session: false,
-  })
-);
+router.get('/google', authController.googleStart);
 
 // 2. Google redirects back here after consent
 router.get(
@@ -24,13 +18,16 @@ router.get(
     session: false,
     failureRedirect: `${env.frontendUrl}/login?error=google_auth_failed`,
   }),
-  authController.googleCallback
+  authController.googleCallback,
 );
 
-// 3. Refresh access token
+// 3. Exchange one-time Google OAuth code for tokens
+router.post('/google/exchange', authController.exchangeGoogleCode);
+
+// 4. Refresh access token
 router.post('/refresh', authController.refresh);
 
-// 4. Logout
+// 5. Logout
 router.post('/logout', authController.logout);
 
 export default router;

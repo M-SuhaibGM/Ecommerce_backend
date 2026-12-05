@@ -9,7 +9,10 @@ import {
   getProducts,
   updateProduct,
 } from '../controllers/admin.controller';
-import { getAdminOrders } from '../controllers/order.controller';
+import {
+  getAdminOrders,
+  updateOrderStatus,
+} from '../controllers/order.controller';
 import { requireAdmin, requireAuth } from '../middleware/auth.middleware';
 
 const router = Router();
@@ -17,6 +20,7 @@ const router = Router();
 router.use(requireAuth, requireAdmin);
 router.get('/dashboard', getDashboard);
 router.get('/orders', getAdminOrders);
+router.patch('/orders/:id/status', updateOrderStatus);
 router.get('/products', getProducts);
 router.get('/products/:id', getProduct);
 router.post('/products', createProduct);

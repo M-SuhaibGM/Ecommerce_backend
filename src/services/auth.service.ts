@@ -49,10 +49,19 @@ export const AuthService = {
 
   async login(data: { email: string; password: string }) {
     const user = await UserModel.findByEmail(data.email);
-    if (
-      !user?.passwordHash ||
-      !(await compare(data.password, user.passwordHash))
-    ) {
+    if (!user) {
+      throw new HttpError(401, 'Invalid email or password.');
+    }
+    if (!user.passwordHash) {
+      if (user.googleId) {
+        throw new HttpError(
+          401,
+          'This account uses Google sign-in. Please continue with Google.',
+        );
+      }
+      throw new HttpError(401, 'Invalid email or password.');
+    }
+    if (!(await compare(data.password, user.passwordHash))) {
       throw new HttpError(401, 'Invalid email or password.');
     }
     return user;
@@ -64,7 +73,7 @@ export const AuthService = {
       PrismaUser,
       'id' | 'email' | 'name' | 'avatarUrl' | 'passwordHash' | 'role'
     >,
-    res: Response
+    res: Response,
   ): { accessToken: string; user: SafeUser } {
     const accessToken = TokenService.signAccessToken({
       userId: user.id,
@@ -97,16 +106,37 @@ export const AuthService = {
     return UserModel.upsertFromGoogle(profile);
   },
 
+  /** Exchange a one-time Google OAuth code for user + redirect destination. */
+  async exchangeGoogleCode(code: string) {
+    const entry = TokenService.consumeOAuthCode(code);
+    if (!entry) {
+      throw new HttpError(401, 'Google sign-in link has expired. Please try again.');
+    }
+
+    const user = await UserModel.findById(entry.userId);
+    if (!user) {
+      throw new HttpError(401, 'Account not found.');
+    }
+
+    return { user, next: entry.next };
+  },
+
   /** Refresh an access token from a valid refresh token. */
   async refresh(refreshToken: string) {
-    const { userId } = TokenService.verifyRefreshToken(refreshToken);
+    let userId: string;
+    try {
+      ({ userId } = TokenService.verifyRefreshToken(refreshToken));
+    } catch {
+      throw new HttpError(401, 'Invalid refresh token');
+    }
+
     const user = await UserModel.findById(userId);
-    if (!user) throw new Error('User not found');
+    if (!user) throw new HttpError(401, 'Invalid refresh token');
     return user;
   },
 
   /** Clear the refresh cookie. */
   clearRefreshCookie(res: Response) {
-    res.clearCookie('refreshToken', { path: '/' });
+    res.clearCookie('refreshToken', TokenService.clearCookieOptions());
   },
 };

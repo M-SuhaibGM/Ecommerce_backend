@@ -1,20 +1,26 @@
 import { Request, Response, NextFunction, type RequestHandler } from 'express';
-import { TokenService } from '../services/token.service';
+import { TokenService, type JwtPayload } from '../services/token.service';
 import { UserService } from '../services/user.service';
 
 export const requireAuth = async (
   req: Request,
   res: Response,
-  next: NextFunction
+  next: NextFunction,
 ) => {
-  try {
-    const header = req.headers.authorization;
-    if (!header?.startsWith('Bearer ')) {
-      return res.status(401).json({ error: 'Missing access token' });
-    }
-    const token = header.slice('Bearer '.length);
+  const header = req.headers.authorization;
+  const match = typeof header === 'string' ? /^Bearer\s+(\S+)$/i.exec(header.trim()) : null;
+  if (!match) {
+    return res.status(401).json({ error: 'Missing access token' });
+  }
 
-    const payload = TokenService.verifyAccessToken(token);
+  let payload: JwtPayload;
+  try {
+    payload = TokenService.verifyAccessToken(match[1]);
+  } catch {
+    return res.status(401).json({ error: 'Invalid or expired token' });
+  }
+
+  try {
     const user = await UserService.getSafeUser(payload.userId);
     if (!user) return res.status(401).json({ error: 'User not found' });
 
@@ -27,8 +33,8 @@ export const requireAuth = async (
       role: user.role,
     };
     next();
-  } catch {
-    return res.status(401).json({ error: 'Invalid or expired token' });
+  } catch (error) {
+    next(error);
   }
 };
 

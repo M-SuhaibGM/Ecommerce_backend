@@ -7,6 +7,7 @@
     "dev": "ts-node-dev --respawn --transpile-only src/server.ts",
     "build": "prisma generate && tsc && cp -r src/generated dist/generated",
     "start": "node dist/server.js",
+    "test": "node --test -r ts-node/register/transpile-only tests/auth.test.ts tests/order.test.ts",
     "seed:admin": "ts-node src/scripts/seed-admin.ts",
     "seed:demo": "ts-node src/scripts/seed-demo.ts",
     "prisma:migrate": "prisma migrate dev",
@@ -17,7 +18,7 @@
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
-    "@prisma/adapter-neon": "^6.19.3",
+    "@prisma/adapter-neon": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "bcryptjs": "^3.0.3",
     "cookie-parser": "^1.4.7",
